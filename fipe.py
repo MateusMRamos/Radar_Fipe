@@ -1,4 +1,5 @@
 import requests
+import sqlite3
 
 BASE = "https://fipe.parallelum.com.br/api/v2/cars"
 
@@ -25,3 +26,25 @@ carro = buscar(f"brands/{marca}/models/{modelo}/years/{ano}")
 print(f"\n{carro['brand']} {carro['model']} {carro['modelYear']}")
 print(f"Código FIPE: {carro['codeFipe']}")
 print(f"Preço: {carro['price']} ({carro['referenceMonth']})")
+
+valor = float(carro["price"].replace("R$", "").replace(".", "").replace(",", ".").strip())
+
+banco = sqlite3.connect("radar.db")
+banco.execute("""
+    CREATE TABLE IF NOT EXISTS precos (
+        codigo_fipe TEXT,
+        ano_id TEXT,
+        modelo TEXT,
+        mes TEXT,
+        valor REAL,
+        UNIQUE (codigo_fipe, ano_id, mes)
+    )
+""")
+cursor = banco.execute(
+    "INSERT OR IGNORE INTO precos VALUES (?, ?, ?, ?, ?)",
+    (carro["codeFipe"], ano, carro["model"], carro["referenceMonth"], valor),
+)
+banco.commit()
+banco.close()
+
+print("Preço salvo!" if cursor.rowcount else "Esse mês já estava salvo.")
